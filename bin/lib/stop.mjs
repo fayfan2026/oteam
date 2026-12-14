@@ -3,6 +3,7 @@ import { API_PORT, DEFAULT_WEB_PORT } from './constants.mjs';
 import { resolveHome } from './config.mjs';
 import { isPortFree } from './net.mjs';
 import { clearState, isPidAlive, pidMatches, readState } from './state.mjs';
+import { t } from './i18n/index.mjs';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -37,10 +38,10 @@ export async function stopCommand() {
     if (!(await isPortFree(DEFAULT_WEB_PORT))) occupied.push(DEFAULT_WEB_PORT);
     if (occupied.length) {
       process.stdout.write(
-        `[oteam] 未找到运行状态文件，但端口 ${occupied.join('、')} 被占用；可能不是 oteam 启动（或为旧版本），请手动停止。\n`,
+        `[oteam] ${t('stop.noStateOccupied', { ports: occupied.join(', ') })}\n`,
       );
     } else {
-      process.stdout.write('[oteam] oteam 未在运行。\n');
+      process.stdout.write(`[oteam] ${t('stop.notRunning')}\n`);
     }
     return;
   }
@@ -51,12 +52,16 @@ export async function stopCommand() {
 
   if (!launcherAlive && !apiAlive && !webAlive) {
     clearState(home);
-    process.stdout.write('[oteam] oteam 未在运行（已清理过期状态文件）。\n');
+    process.stdout.write(`[oteam] ${t('stop.staleCleaned')}\n`);
     return;
   }
 
   process.stdout.write(
-    `[oteam] 正在停止 oteam（${state.mode === 'daemon' ? '后台' : '前台'}，Web ${state.webPort ?? DEFAULT_WEB_PORT} / API ${state.apiPort ?? API_PORT}）...\n`,
+    `[oteam] ${t('stop.stopping', {
+      mode: state.mode === 'daemon' ? t('common.background') : t('common.foreground'),
+      webPort: state.webPort ?? DEFAULT_WEB_PORT,
+      apiPort: state.apiPort ?? API_PORT,
+    })}\n`,
   );
 
   if (launcherAlive) {
@@ -90,8 +95,10 @@ export async function stopCommand() {
       pidMatches(pid, ['oteam', 'apps/api/dist/main.js', 'next']),
   );
   if (remaining.length) {
-    process.stderr.write(`[oteam] 部分进程未能停止：${remaining.join(', ')}\n`);
+    process.stderr.write(
+      `[oteam] ${t('stop.partialFailure', { pids: remaining.join(', ') })}\n`,
+    );
   } else {
-    process.stdout.write('[oteam] oteam 已停止。\n');
+    process.stdout.write(`[oteam] ${t('stop.stopped')}\n`);
   }
 }

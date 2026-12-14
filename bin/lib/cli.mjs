@@ -1,4 +1,6 @@
 import { DEFAULT_WEB_PORT, pkgVersion } from './constants.mjs';
+import { normalizeLocale, t } from './i18n/index.mjs';
+import { configureLocale } from './language.mjs';
 import { startCommand } from './start.mjs';
 import { doctorCommand } from './doctor.mjs';
 import { daemonCommand } from './daemon.mjs';
@@ -6,35 +8,49 @@ import { stopCommand } from './stop.mjs';
 import { statusCommand } from './status.mjs';
 import { updateCommand } from './update.mjs';
 
-const HELP = `oteam - 多智能体 AI 工作台 / multi-agent AI workspace
+function helpText() {
+  return [
+    t('help.title'),
+    '',
+    t('help.usageTitle'),
+    '  oteam [start] [--port <port>] [--no-open]',
+    '  oteam daemon [--port <port>]',
+    '  oteam stop',
+    '  oteam status',
+    '  oteam update',
+    '  oteam doctor',
+    '  oteam --version',
+    '',
+    t('help.commandsTitle'),
+    `  start     ${t('help.command.start')}`,
+    `  daemon    ${t('help.command.daemon')}`,
+    `  stop      ${t('help.command.stop')}`,
+    `  status    ${t('help.command.status')}`,
+    `  update    ${t('help.command.update')}`,
+    `  doctor    ${t('help.command.doctor')}`,
+    '',
+    t('help.optionsTitle'),
+    `  -p, --port <n>   ${t('help.option.port')}`,
+    `  --no-open        ${t('help.option.noOpen')}`,
+    `  --lang <zh|en>   ${t('help.option.lang')}`,
+    `  -h, --help       ${t('help.option.help')}`,
+    `  -v, --version    ${t('help.option.version')}`,
+    '',
+    `${t('help.config')}${t('common.labelSeparator')}$OTEAM_HOME/oteam.env (${t('help.configDetail')})`,
+    `${t('help.data')}${t('common.labelSeparator')}$OTEAM_HOME (${t('help.dataDetail')})`,
+  ].join('\n');
+}
 
-用法 / Usage:
-  oteam [start] [--port <端口/port>] [--no-open]
-  oteam daemon [--port <端口/port>]
-  oteam stop
-  oteam status
-  oteam update
-  oteam doctor
-  oteam --version
-
-命令 / Commands:
-  start     前台启动（默认命令）/ start in the foreground (default)
-  daemon    后台常驻运行，关闭终端仍继续 / run in the background, detached from the terminal
-  stop      停止前台或后台实例 / stop the foreground or background instance
-  status    查看运行状态、URL、PID、数据目录与沙箱配置 / show status, URLs, PIDs, data dir, sandbox config
-  update    升级到 npm 最新版并刷新 oteam 命令 / upgrade to the latest npm version and refresh the command
-  doctor    检查运行环境 / check the runtime environment
-
-参数 / Options:
-  -p, --port <n>   Web 端口，默认 ${DEFAULT_WEB_PORT}（API 固定 5081）
-                   Web port (default ${DEFAULT_WEB_PORT}; API stays on 5081)
-  --no-open        启动后不自动打开浏览器（start）/ do not open the browser (start)
-  -h, --help       显示帮助 / show help
-  -v, --version    显示版本 / show version
-
-配置 / Config: $OTEAM_HOME/oteam.env（默认 ~/.oteam/oteam.env）
-数据 / Data:   $OTEAM_HOME（默认 ~/.oteam；后台日志 logs/oteam.log）
-`;
+/** Finds --lang before full parsing so parse errors are localized too. */
+function scanLang(argv) {
+  let found;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--lang') found = argv[i + 1] ?? null;
+    else if (arg.startsWith('--lang=')) found = arg.slice('--lang='.length);
+  }
+  return found;
+}
 
 function parseArgs(argv) {
   const opts = {
@@ -43,6 +59,7 @@ function parseArgs(argv) {
     open: true,
     help: false,
     version: false,
+    lang: null,
   };
   let commandSet = false;
   const rest = [...argv];
@@ -61,33 +78,53 @@ function parseArgs(argv) {
       opts.open = false;
       continue;
     }
+    if (arg === '--lang' || arg.startsWith('--lang=')) {
+      const raw = arg.startsWith('--lang=') ? arg.slice('--lang='.length) : rest.shift();
+      if (raw === undefined) throw new Error(t('errors.langMissing'));
+      const normalized = normalizeLocale(raw);
+      if (!normalized) throw new Error(t('errors.invalidLang', { value: raw }));
+      opts.lang = normalized;
+      continue;
+    }
     if (arg === '-p' || arg === '--port' || arg.startsWith('--port=')) {
       const raw = arg.startsWith('--port=') ? arg.slice('--port='.length) : rest.shift();
       const port = Number(raw);
       if (!Number.isInteger(port) || port < 1 || port > 65535) {
-        throw new Error(`无效端口：${raw ?? '(缺失)'}`);
+        throw new Error(
+          t('errors.invalidPort', { value: raw ?? t('common.missingValue') }),
+        );
       }
       opts.port = port;
       continue;
     }
     if (arg.startsWith('-')) {
-      throw new Error(`未知参数：${arg}（--help 查看用法）`);
+      throw new Error(t('errors.unknownFlag', { arg }));
     }
     if (!commandSet) {
       opts.command = arg;
       commandSet = true;
       continue;
     }
-    throw new Error(`未知命令：${arg}（--help 查看用法）`);
+    throw new Error(t('errors.unknownCommand', { command: arg }));
   }
 
   return opts;
 }
 
 export async function main(argv) {
+  const resolved = configureLocale(scanLang(argv));
+  if (resolved.invalid !== undefined) {
+    const value = resolved.invalid;
+    throw new Error(
+      value === null || value === ''
+        ? t('errors.langMissing')
+        : t('errors.invalidLang', { value }),
+    );
+  }
+
   const opts = parseArgs(argv);
   if (opts.help) {
-    process.stdout.write(HELP);
+    process.stdout.write(`${helpText()}\n`);
     return;
   }
   if (opts.version) {
@@ -97,7 +134,7 @@ export async function main(argv) {
 
   const major = Number(process.versions.node.split('.')[0]);
   if (major < 20) {
-    throw new Error(`需要 Node.js 20 或更高版本，当前 ${process.version}`);
+    throw new Error(t('errors.nodeVersion', { version: process.version }));
   }
 
   switch (opts.command) {
@@ -120,6 +157,6 @@ export async function main(argv) {
       await doctorCommand();
       return;
     default:
-      throw new Error(`未知命令：${opts.command}（--help 查看用法）`);
+      throw new Error(t('errors.unknownCommand', { command: opts.command }));
   }
 }

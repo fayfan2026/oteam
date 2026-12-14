@@ -14,6 +14,7 @@ import { API_PORT, PKG_ROOT } from './constants.mjs';
 import { loadRuntimeEnv, resolveHome } from './config.mjs';
 import { isPortFree, waitForHttp } from './net.mjs';
 import { clearState, isPidAlive, readState } from './state.mjs';
+import { getLocale, t } from './i18n/index.mjs';
 
 const ROTATE_BYTES = 5 * 1024 * 1024;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -22,18 +23,19 @@ export async function daemonCommand({ port }) {
   const home = resolveHome();
   const existing = readState(home);
   if (existing && isPidAlive(existing.pid)) {
+    const urlPart = existing.webUrl ? `, ${existing.webUrl}` : '';
     throw new Error(
-      `oteam 已在运行（PID ${existing.pid}，${existing.webUrl ?? ''}）。请先执行 oteam stop。`,
+      t('daemon.alreadyRunning', { pid: existing.pid, url: urlPart }),
     );
   }
   clearState(home);
 
   const [apiFree, webFree] = await Promise.all([isPortFree(API_PORT), isPortFree(port)]);
   if (!apiFree) {
-    throw new Error(`端口 ${API_PORT} 已被占用（API 端口固定）。`);
+    throw new Error(t('daemon.apiPortBusy', { port: API_PORT }));
   }
   if (!webFree) {
-    throw new Error(`端口 ${port} 已被占用，可用 --port 指定其他 Web 端口。`);
+    throw new Error(t('daemon.webPortBusy', { port }));
   }
 
   const { env } = loadRuntimeEnv(home);
@@ -58,7 +60,12 @@ export async function daemonCommand({ port }) {
       detached: true,
       windowsHide: true,
       stdio: ['ignore', fd, fd],
-      env: { ...env, OTEAM_DAEMON: '1', OTEAM_DAEMON_LOG: logFile },
+      env: {
+        ...env,
+        OTEAM_LANG: getLocale(),
+        OTEAM_DAEMON: '1',
+        OTEAM_DAEMON_LOG: logFile,
+      },
     },
   );
   closeSync(fd);
@@ -82,16 +89,16 @@ export async function daemonCommand({ port }) {
   if (ready) {
     const state = readState(home);
     process.stdout.write(
-      `[oteam] 已在后台启动（PID ${state?.pid ?? child.pid}）\n` +
-        `[oteam] Web：${webUrl}\n` +
-        `[oteam] API：http://127.0.0.1:${API_PORT}\n` +
-        `[oteam] 日志：${logFile}\n` +
-        `[oteam] 停止：oteam stop\n`,
+      `[oteam] ${t('daemon.ready', { pid: state?.pid ?? child.pid })}\n` +
+        `[oteam] ${t('daemon.web', { url: webUrl })}\n` +
+        `[oteam] ${t('daemon.api', { port: API_PORT })}\n` +
+        `[oteam] ${t('daemon.log', { file: logFile })}\n` +
+        `[oteam] ${t('daemon.stopHint')}\n`,
     );
     return;
   }
 
-  process.stderr.write(`[oteam] 后台启动未就绪，请查看日志：${logFile}\n`);
+  process.stderr.write(`[oteam] ${t('daemon.notReady', { logFile })}\n`);
   try {
     const lines = readFileSync(logFile, 'utf8').trimEnd().split(/\r?\n/);
     process.stderr.write(`${lines.slice(-20).join('\n')}\n`);
@@ -99,6 +106,6 @@ export async function daemonCommand({ port }) {
     // no log content
   }
   if (child.exitCode === null) {
-    process.stderr.write('[oteam] 进程仍在运行，可执行 oteam status 查看状态。\n');
+    process.stderr.write(`[oteam] ${t('daemon.stillRunning')}\n`);
   }
 }

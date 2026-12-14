@@ -12,6 +12,7 @@ import { loadRuntimeEnv, resolveHome } from './config.mjs';
 import { prismaClientReady, resolvePrismaCli } from './prisma.mjs';
 import { isPortFree } from './net.mjs';
 import { findOnPath } from './sandbox.mjs';
+import { t } from './i18n/index.mjs';
 
 const MARKERS = { ok: '[ OK ]', warn: '[WARN]', fail: '[FAIL]' };
 
@@ -33,24 +34,28 @@ function findPiSdkDir() {
 }
 
 function line(level, label, detail = '') {
-  process.stdout.write(`${MARKERS[level]} ${label}${detail ? `：${detail}` : ''}\n`);
+  process.stdout.write(
+    `${MARKERS[level]} ${label}${detail ? `${t('common.labelSeparator')}${detail}` : ''}\n`,
+  );
 }
 
 export async function doctorCommand() {
-  process.stdout.write(`oteam ${pkgVersion()}  (${PKG_ROOT})\n\n`);
+  process.stdout.write(
+    `${t('doctor.title', { version: pkgVersion(), root: PKG_ROOT })}\n\n`,
+  );
 
   const major = Number(process.versions.node.split('.')[0]);
   line(
     major >= 20 ? 'ok' : 'fail',
-    'Node.js',
-    `${process.version}${major >= 20 ? '' : '（需要 >= 20）'}`,
+    t('doctor.node'),
+    `${process.version}${major >= 20 ? '' : t('doctor.nodeRequired')}`,
   );
 
   const ready = layoutReady();
   line(
     ready ? 'ok' : 'fail',
-    '构建产物',
-    ready ? 'apps/api/dist + apps/web/.next' : '缺失（仓库内运行需先 pnpm build；安装损坏请重新安装）',
+    t('doctor.layout'),
+    ready ? 'apps/api/dist + apps/web/.next' : t('doctor.layoutMissing'),
   );
   if (!ready) return;
 
@@ -58,28 +63,37 @@ export async function doctorCommand() {
   try {
     mkdirSync(home, { recursive: true, mode: 0o700 });
     accessSync(home, constants.W_OK);
-    line('ok', '数据目录', home);
+    line('ok', t('doctor.home'), home);
   } catch (err) {
-    line('fail', '数据目录', `${home}（不可写：${err instanceof Error ? err.message : err}）`);
+    line(
+      'fail',
+      t('doctor.home'),
+      `${home}${t('doctor.notWritable', {
+        message: err instanceof Error ? err.message : err,
+      })}`,
+    );
   }
 
   const dbFile = join(home, 'oteam.db');
   line(
     existsSync(dbFile) ? 'ok' : 'warn',
-    'SQLite 数据库',
+    t('doctor.database'),
     existsSync(dbFile)
-      ? `${dbFile}（${Math.max(1, Math.round(statSync(dbFile).size / 1024))} KB）`
-      : `${dbFile} 尚未创建（首次启动自动创建）`,
+      ? t('doctor.databaseDetail', {
+          file: dbFile,
+          size: Math.max(1, Math.round(statSync(dbFile).size / 1024)),
+        })
+      : t('doctor.dbNotCreated', { file: dbFile }),
   );
 
   const { env, envFile } = loadRuntimeEnv(home);
-  line('ok', '配置文件', envFile);
+  line('ok', t('doctor.config'), envFile);
 
   const userCommand = join(home, 'bin', process.platform === 'win32' ? 'oteam.cmd' : 'oteam');
   line(
     existsSync(userCommand) ? 'ok' : 'warn',
-    '用户命令',
-    existsSync(userCommand) ? userCommand : '未创建（首次启动自动创建）',
+    t('doctor.userCommand'),
+    existsSync(userCommand) ? userCommand : t('doctor.userCommandMissing'),
   );
   const binDir = join(home, 'bin');
   const inPath = (process.env.PATH ?? '')
@@ -87,25 +101,29 @@ export async function doctorCommand() {
     .includes(binDir);
   line(
     inPath ? 'ok' : 'warn',
-    'PATH',
-    inPath ? `已包含 ${binDir}` : `${binDir} 尚未在当前 PATH（新终端或 source 配置后生效）`,
+    t('doctor.path'),
+    inPath ? t('doctor.pathPresent', { binDir }) : t('doctor.pathMissing', { binDir }),
   );
 
   const prismaCli = resolvePrismaCli();
-  line(prismaCli ? 'ok' : 'fail', 'Prisma CLI', prismaCli ?? '未找到');
+  line(
+    prismaCli ? 'ok' : 'fail',
+    t('doctor.prismaCli'),
+    prismaCli ?? t('common.notFound'),
+  );
   line(
     prismaClientReady() ? 'ok' : 'warn',
-    'Prisma client',
-    prismaClientReady() ? '已生成' : '未生成（首次启动自动生成）',
+    t('doctor.prismaClient'),
+    prismaClientReady() ? t('doctor.generated') : t('doctor.notGenerated'),
   );
 
   const piSdk = findPiSdkDir();
   line(
     piSdk || env.PI_SDK_PATH ? 'ok' : 'warn',
-    'Pi SDK',
+    t('doctor.piSdk'),
     env.PI_SDK_PATH
-      ? `PI_SDK_PATH=${env.PI_SDK_PATH}`
-      : piSdk ?? '未安装（默认 pi agent 需要；npm 发布包自带）',
+      ? t('doctor.piSdkEnv', { path: env.PI_SDK_PATH })
+      : piSdk ?? t('doctor.piSdkMissing'),
   );
 
   const backend = env.OTEAM_SANDBOX_BACKEND || 'bwrap';
@@ -115,13 +133,21 @@ export async function doctorCommand() {
     const docker = findOnPath('docker');
     line(
       bwrap ? 'ok' : mode === 'required' && backend === 'bwrap' ? 'fail' : 'warn',
-      'bubblewrap',
-      bwrap ?? '未找到',
+      t('doctor.bwrap'),
+      bwrap ?? t('common.notFound'),
     );
-    line(docker ? 'ok' : 'warn', 'docker', docker ?? '未找到');
-    line('ok', '沙箱配置', `backend=${backend}，OTEAM_SANDBOX=${mode}`);
+    line(
+      docker ? 'ok' : 'warn',
+      t('doctor.docker'),
+      docker ?? t('common.notFound'),
+    );
+    line(
+      'ok',
+      t('doctor.sandboxConfig'),
+      t('doctor.sandboxConfigDetail', { backend, mode }),
+    );
   } else {
-    line('warn', '沙箱', '非 Linux 平台：agent 工具直接在宿主机运行');
+    line('warn', t('doctor.sandbox'), t('doctor.nonLinuxDetail'));
   }
 
   const py =
@@ -135,40 +161,48 @@ export async function doctorCommand() {
     );
   line(
     existsSync(py) ? 'ok' : 'warn',
-    'PageIndex 运行时',
-    existsSync(py) ? py : '未安装（知识库文档索引不可用；可用 OTEAM_PAGEINDEX_PYTHON 指定）',
+    t('doctor.pageindex'),
+    existsSync(py) ? py : t('doctor.pageindexMissing'),
   );
 
   for (const [label, value] of [
-    ['API 端口', API_PORT],
-    ['Web 端口', 5080],
+    [t('doctor.apiPort'), API_PORT],
+    [t('doctor.webPort'), 5080],
   ]) {
     const free = await isPortFree(value);
-    line(free ? 'ok' : 'warn', label, free ? `${value} 可用` : `${value} 已被占用`);
+    line(
+      free ? 'ok' : 'warn',
+      label,
+      t('doctor.portStatus', {
+        port: value,
+        state: free ? t('common.available') : t('common.inUse'),
+      }),
+    );
   }
 
   const npmBin = findOnPath('npm');
   if (npmBin) {
-    const res = spawnSync(npmBin, ['view', 'oteam', 'version'], {
+    const res = spawnSync(npmBin, ['view', '@oteam-ai/oteam', 'version'], {
       encoding: 'utf8',
       timeout: 5000,
+      shell: process.platform === 'win32',
     });
     if (res.status === 0) {
       const latest = res.stdout.trim();
       const current = pkgVersion();
       line(
         latest === current ? 'ok' : 'warn',
-        '版本',
+        t('doctor.version'),
         latest === current
           ? current
-          : `当前 ${current}，最新 ${latest}（升级：npx -y oteam@latest）`,
+          : t('doctor.versionLatest', { current, latest }),
       );
     } else {
-      line('warn', '版本', '无法查询最新版本（尚未发布或离线）');
+      line('warn', t('doctor.version'), t('doctor.versionCheckFailed'));
     }
   }
 
   if (!prismaClientReady()) {
-    process.stdout.write('\n提示：首次启动会自动生成 Prisma client 并初始化数据库。\n');
+    process.stdout.write(`\n[oteam] ${t('doctor.firstRunHint')}\n`);
   }
 }

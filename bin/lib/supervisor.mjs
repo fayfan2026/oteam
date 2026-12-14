@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import { t } from './i18n/index.mjs';
 
 export function createSupervisor() {
   const children = new Map();
@@ -62,14 +63,20 @@ export function createSupervisor() {
     }
 
     child.on('error', (err) => {
-      process.stderr.write(`[${name}] 启动失败：${err.message}\n`);
+      process.stderr.write(
+        `[oteam] ${t('supervisor.startFailed', { name, message: err.message })}\n`,
+      );
       requestShutdown(1);
     });
 
     child.on('exit', (code, signal) => {
       if (!shuttingDown) {
         process.stderr.write(
-          `[${name}] 进程退出（code=${code ?? 'null'}，signal=${signal ?? 'none'}），正在停止 oteam...\n`,
+          `[oteam] ${t('supervisor.exited', {
+            name,
+            code: code ?? 'null',
+            signal: signal ?? 'none',
+          })}\n`,
         );
         requestShutdown(code ?? 1);
       } else {
@@ -83,7 +90,7 @@ export function createSupervisor() {
   function installSignalHandlers() {
     for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
       process.on(signal, () => {
-        process.stdout.write('\n[oteam] 正在停止...\n');
+        process.stdout.write(`\n[oteam] ${t('supervisor.stopping')}\n`);
         requestShutdown(0);
       });
     }

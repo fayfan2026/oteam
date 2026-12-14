@@ -7,6 +7,7 @@ import { resolveHome } from './config.mjs';
 import { announceCommandSetup, ensureUserCommand } from './command-setup.mjs';
 import { findOnPath } from './sandbox.mjs';
 import { readState } from './state.mjs';
+import { t } from './i18n/index.mjs';
 
 const isWindows = process.platform === 'win32';
 
@@ -62,13 +63,17 @@ function findNpxInstall(cacheRoot, version) {
 
 export async function updateCommand() {
   const npm = isWindows ? 'npm.cmd' : findBinary('npm');
-  if (!npm) throw new Error('未找到 npm，无法检查更新。');
+  if (!npm) throw new Error(t('update.npmMissing'));
   const npx = isWindows ? 'npx.cmd' : findBinary('npx');
 
   const latestResult = spawnText(npm, ['view', '@oteam-ai/oteam', 'version', '--json']);
   if (latestResult.status !== 0) {
     const detail = (latestResult.stderr || latestResult.stdout || '').trim().split('\n').pop();
-    throw new Error(`无法查询最新版本${detail ? `：${detail}` : '（请检查网络）'}`);
+    throw new Error(
+      detail
+        ? t('update.queryFailedDetail', { detail })
+        : t('update.queryFailed'),
+    );
   }
   let latest;
   try {
@@ -84,38 +89,43 @@ export async function updateCommand() {
     announceCommandSetup(
       ensureUserCommand({ pkgRoot: PKG_ROOT, version: current, home }),
     );
-    process.stdout.write(`[oteam] 已是最新版本 ${current}\n`);
+    process.stdout.write(`[oteam] ${t('update.upToDate', { version: current })}\n`);
     return;
   }
   if (compareVersions(current, latest) > 0) {
-    process.stdout.write(`[oteam] 当前版本 ${current} 高于 npm 最新版 ${latest}，跳过下载。\n`);
+    process.stdout.write(
+      `[oteam] ${t('update.currentNewer', { current, latest })}\n`,
+    );
     return;
   }
-  if (!npx) throw new Error('未找到 npx，无法下载新版本。');
+  if (!npx) throw new Error(t('update.npxMissing'));
 
-  process.stdout.write(`[oteam] 正在下载最新版本 ${latest}（当前 ${current}）...\n`);
+  process.stdout.write(
+    `[oteam] ${t('update.downloading', { latest, current })}\n`,
+  );
   const install = spawnSync(npx, ['-y', `@oteam-ai/oteam@${latest}`, '--version'], {
     stdio: 'inherit',
     shell: isWindows,
   });
   if (install.status !== 0) {
-    throw new Error('下载最新版本失败，请检查网络后重试。');
+    throw new Error(t('update.downloadFailed'));
   }
 
   const pkgRoot = findNpxInstall(npmCacheDir(npm), latest);
   if (!pkgRoot) {
-    process.stdout.write(
-      `[oteam] 最新版已下载，但未定位到安装目录；请执行一次 npx -y @oteam-ai/oteam@${latest} 以刷新命令。\n`,
-    );
+    process.stdout.write(`[oteam] ${t('update.locateFailed', { latest })}\n`);
     return;
   }
 
   const setup = ensureUserCommand({ pkgRoot, version: latest, home });
   announceCommandSetup(setup);
-  process.stdout.write(`[oteam] 已更新到 ${latest}（${setup.wrapper ?? pkgRoot}）\n`);
+  process.stdout.write(
+    `[oteam] ${t('update.updated', {
+      latest,
+      target: setup.wrapper ?? pkgRoot,
+    })}\n`,
+  );
   if (readState(home)) {
-    process.stdout.write(
-      '[oteam] 当前有运行中的实例；执行 oteam stop 后重新启动即可使用新版本。\n',
-    );
+    process.stdout.write(`[oteam] ${t('update.runningHint')}\n`);
   }
 }

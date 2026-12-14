@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { API_DIR, PKG_ROOT } from './constants.mjs';
+import { t } from './i18n/index.mjs';
 
 const SCHEMA_ARGS = ['--schema', join('prisma', 'schema.prisma')];
 
@@ -55,31 +56,34 @@ function describeFailure(result, action) {
   const output = [result.stderr, result.stdout].filter(Boolean).join('\n').trim();
   const tail = output ? `\n${output.split('\n').slice(-12).join('\n')}` : '';
   const permissionHint = /EACCES|EPERM/.test(output)
-    ? '\n提示：当前目录无写入权限。npx 安装目录通常可写；若是 npm -g 安装，请用安装时的用户权限重新安装，或改用 npx 运行。'
+    ? t('prisma.permissionHint')
     : '';
-  return `Prisma ${action} 失败（exit ${result.status ?? result.signal}）。${permissionHint}${tail}`;
+  return t('prisma.actionFailed', {
+    action,
+    status: result.status ?? result.signal ?? '?',
+    hint: permissionHint,
+    tail,
+  });
 }
 
 export function ensurePrismaClient({ env, quiet = false }) {
   if (prismaClientReady()) return { generated: false };
   const cli = resolvePrismaCli();
   if (!cli) {
-    throw new Error(
-      '未找到 Prisma CLI（prisma 包缺失）。请重新安装 oteam，或在仓库中运行 pnpm install。',
-    );
+    throw new Error(t('prisma.cliMissing'));
   }
   if (!quiet) {
-    console.log('[oteam] 首次运行：正在生成 Prisma client（可能需要下载数据库引擎）...');
+    console.log(`[oteam] ${t('prisma.firstRun')}`);
   }
   const result = runPrisma(cli, ['generate', ...SCHEMA_ARGS], {
     env,
     stdio: quiet ? 'pipe' : 'inherit',
   });
   if (result.status !== 0) {
-    throw new Error(describeFailure(result, 'client 生成'));
+    throw new Error(describeFailure(result, t('prisma.clientAction')));
   }
   if (!prismaClientReady()) {
-    throw new Error('Prisma client 生成完成但未找到查询引擎，请检查 Prisma 安装。');
+    throw new Error(t('prisma.clientNotReady'));
   }
   return { generated: true };
 }
@@ -87,15 +91,15 @@ export function ensurePrismaClient({ env, quiet = false }) {
 export function pushSchema({ env }) {
   const cli = resolvePrismaCli();
   if (!cli) {
-    throw new Error('未找到 Prisma CLI（prisma 包缺失），无法初始化数据库。');
+    throw new Error(t('prisma.cliMissingDb'));
   }
-  console.log('[oteam] 正在初始化/升级数据库...');
+  console.log(`[oteam] ${t('prisma.dbInit')}`);
   const result = runPrisma(cli, ['db', 'push', '--skip-generate', ...SCHEMA_ARGS], {
     env,
     stdio: 'inherit',
   });
   if (result.status !== 0) {
-    throw new Error(describeFailure(result, '数据库初始化'));
+    throw new Error(describeFailure(result, t('prisma.dbAction')));
   }
   return { pushed: true };
 }

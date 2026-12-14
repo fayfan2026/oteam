@@ -5,6 +5,7 @@ import { API_PORT, DEFAULT_WEB_PORT, pkgVersion } from './constants.mjs';
 import { loadRuntimeEnv, resolveHome } from './config.mjs';
 import { isPortFree } from './net.mjs';
 import { isPidAlive, pidMatches, readState } from './state.mjs';
+import { t } from './i18n/index.mjs';
 
 const VIRTUAL_IFACE = /^(docker|br-|veth|virbr|vmnet|lo$|zt|tailscale)/i;
 const PRIVATE_V4 = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
@@ -39,51 +40,85 @@ export async function statusCommand() {
     state && isPidAlive(state.pid) && pidMatches(state.pid, ['oteam']),
   );
 
-  process.stdout.write(`oteam ${pkgVersion()}  数据目录：${home}\n`);
+  process.stdout.write(`${t('status.title', { version: pkgVersion(), home })}\n`);
 
   if (running) {
     const webPort = state.webPort ?? DEFAULT_WEB_PORT;
     const apiPort = state.apiPort ?? API_PORT;
     const webListening = !(await isPortFree(webPort));
     const apiListening = !(await isPortFree(apiPort));
-    process.stdout.write(`状态：运行中（${state.mode === 'daemon' ? '后台' : '前台'}）\n`);
+    const suffix = t('status.portNotListening');
     process.stdout.write(
-      `版本：${state.version ?? '未知'}（进程）；${pkgVersion()}（当前命令）\n`,
+      `${t('status.running', {
+        mode:
+          state.mode === 'daemon' ? t('common.background') : t('common.foreground'),
+      })}\n`,
     );
     process.stdout.write(
-      `PID：${state.pid}（launcher）  API ${state.apiPid ?? '-'}  Web ${state.webPid ?? '-'}\n`,
+      `${t('status.version', {
+        processVersion: state.version ?? t('common.unknown'),
+        cliVersion: pkgVersion(),
+      })}\n`,
     );
-    process.stdout.write(`启动时间：${state.startedAt ?? '未知'}\n`);
     process.stdout.write(
-      `Web：${state.webUrl ?? `http://localhost:${webPort}`}${webListening ? '' : '（端口未监听）'}\n`,
+      `${t('status.pid', {
+        pid: state.pid,
+        apiPid: state.apiPid ?? '-',
+        webPid: state.webPid ?? '-',
+      })}\n`,
     );
     process.stdout.write(
-      `API：http://127.0.0.1:${apiPort}/api${apiListening ? '' : '（端口未监听）'}\n`,
+      `${t('status.startedAt', { time: state.startedAt ?? t('common.unknown') })}\n`,
     );
-    process.stdout.write(`WebSocket：ws://127.0.0.1:${apiPort}/ws\n`);
+    process.stdout.write(
+      `${t('status.web', {
+        url: state.webUrl ?? `http://localhost:${webPort}`,
+        suffix: webListening ? '' : suffix,
+      })}\n`,
+    );
+    process.stdout.write(
+      `${t('status.api', { port: apiPort, suffix: apiListening ? '' : suffix })}\n`,
+    );
+    process.stdout.write(`${t('status.ws', { port: apiPort })}\n`);
     const lan = lanUrls(webPort);
-    if (lan.length) process.stdout.write(`局域网：${lan.join('，')}\n`);
-    if (state.logFile) process.stdout.write(`日志：${state.logFile}\n`);
+    if (lan.length) {
+      process.stdout.write(`${t('status.lan', { urls: lan.join(', ') })}\n`);
+    }
+    if (state.logFile) {
+      process.stdout.write(`${t('status.log', { file: state.logFile })}\n`);
+    }
   } else {
-    process.stdout.write(`状态：未运行${state ? '（状态文件已过期）' : ''}\n`);
+    process.stdout.write(`${state ? t('status.stale') : t('status.stopped')}\n`);
     const webFree = await isPortFree(DEFAULT_WEB_PORT);
     const apiFree = await isPortFree(API_PORT);
     process.stdout.write(
-      `端口：Web ${DEFAULT_WEB_PORT} ${webFree ? '可用' : '被占用'}；API ${API_PORT} ${apiFree ? '可用' : '被占用'}\n`,
+      `${t('status.ports', {
+        webPort: DEFAULT_WEB_PORT,
+        webState: webFree ? t('common.available') : t('common.inUse'),
+        apiPort: API_PORT,
+        apiState: apiFree ? t('common.available') : t('common.inUse'),
+      })}\n`,
     );
     if (!webFree || !apiFree) {
-      process.stdout.write('[oteam] 提示：端口被占用但无运行状态，可能不是本工具启动。\n');
+      process.stdout.write(`[oteam] ${t('status.portOccupiedHint')}\n`);
     }
   }
 
-  process.stdout.write(`配置：${envFile}\n`);
+  process.stdout.write(`${t('status.config', { file: envFile })}\n`);
   process.stdout.write(
-    `数据库：${dbFile}${existsSync(dbFile) ? `（${dbSize(dbFile)}）` : '（未创建）'}\n`,
+    `${existsSync(dbFile)
+      ? t('status.database', { file: dbFile, size: dbSize(dbFile) })
+      : t('status.dbMissing', { file: dbFile })}\n`,
   );
   process.stdout.write(
-    `命令：${join(home, 'bin', process.platform === 'win32' ? 'oteam.cmd' : 'oteam')}\n`,
+    `${t('status.command', {
+      file: join(home, 'bin', process.platform === 'win32' ? 'oteam.cmd' : 'oteam'),
+    })}\n`,
   );
   process.stdout.write(
-    `沙箱：backend=${env.OTEAM_SANDBOX_BACKEND || 'bwrap'}，OTEAM_SANDBOX=${env.OTEAM_SANDBOX || 'auto'}\n`,
+    `${t('status.sandbox', {
+      backend: env.OTEAM_SANDBOX_BACKEND || 'bwrap',
+      mode: env.OTEAM_SANDBOX || 'auto',
+    })}\n`,
   );
 }

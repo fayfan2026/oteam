@@ -10,6 +10,7 @@ import { sandboxNotice } from './sandbox.mjs';
 import { createSupervisor } from './supervisor.mjs';
 import { announceCommandSetup, ensureUserCommand } from './command-setup.mjs';
 import { clearState, writeState } from './state.mjs';
+import { t } from './i18n/index.mjs';
 
 function resolveNextBin() {
   const requireFromRoot = createRequire(join(PKG_ROOT, 'package.json'));
@@ -20,17 +21,15 @@ function resolveNextBin() {
       // try next resolution base
     }
   }
-  throw new Error('未找到 next 包，安装可能不完整，请重新安装 oteam。');
+  throw new Error(t('errors.nextMissing'));
 }
 
 export async function startCommand({ port, open }) {
   if (!layoutReady()) {
-    throw new Error(
-      '未找到构建产物（apps/api/dist 或 apps/web/.next）。若在仓库中运行，请先执行 pnpm build。',
-    );
+    throw new Error(t('errors.layoutMissing'));
   }
   if (port === API_PORT) {
-    throw new Error(`Web 端口不能与 API 端口相同（${API_PORT}）。`);
+    throw new Error(t('errors.portSame', { port: API_PORT }));
   }
 
   const home = resolveHome();
@@ -47,16 +46,18 @@ export async function startCommand({ port, open }) {
 
   const [apiFree, webFree] = await Promise.all([isPortFree(API_PORT), isPortFree(port)]);
   if (!apiFree) {
-    throw new Error(`端口 ${API_PORT} 已被占用（API 端口固定）。请先停止占用进程后重试。`);
+    throw new Error(t('errors.apiPortBusy', { port: API_PORT }));
   }
   if (!webFree) {
-    throw new Error(`端口 ${port} 已被占用，可用 --port 指定其他 Web 端口。`);
+    throw new Error(t('errors.webPortBusy', { port }));
   }
 
   ensurePrismaClient({ env });
   pushSchema({ env });
 
-  process.stdout.write(`[oteam] 数据目录：${home}\n[oteam] 配置文件：${envFile}\n`);
+  process.stdout.write(
+    `[oteam] ${t('start.dataDir', { home })}\n[oteam] ${t('start.configFile', { file: envFile })}\n`,
+  );
   const notice = sandboxNotice(env);
   if (notice) process.stdout.write(`[oteam] ${notice}\n`);
 
@@ -109,13 +110,15 @@ export async function startCommand({ port, open }) {
     process.once('exit', () => clearState(home, process.pid));
   } catch (err) {
     process.stderr.write(
-      `[oteam] 无法写入运行状态文件：${err instanceof Error ? err.message : String(err)}\n`,
+      `[oteam] ${t('start.stateWriteFailed', {
+        message: err instanceof Error ? err.message : String(err),
+      })}\n`,
     );
   }
 
   const url = `http://localhost:${port}`;
   process.stdout.write(
-    `[oteam] 正在启动：API http://127.0.0.1:${API_PORT}，Web ${url}\n[oteam] 首次启动需要初始化数据库，可能需要数十秒...\n`,
+    `[oteam] ${t('start.starting', { apiPort: API_PORT, webUrl: url })}\n[oteam] ${t('start.firstRunHint')}\n`,
   );
 
   const abort = () => supervisor.isShuttingDown();
@@ -129,21 +132,27 @@ export async function startCommand({ port, open }) {
   if (supervisor.isShuttingDown()) return;
   if (!webReady || !apiReady) {
     process.stdout.write(
-      `[oteam] 等待就绪超时（web=${webReady ? 'ok' : 'timeout'}，api=${apiReady ? 'ok' : 'timeout'}），请查看上方日志或手动访问 ${url}\n`,
+      `[oteam] ${t('start.readyTimeout', {
+        web: webReady ? t('common.ok') : t('common.timeout'),
+        api: apiReady ? t('common.ok') : t('common.timeout'),
+        url,
+      })}\n`,
     );
     return;
   }
 
   if (mode === 'daemon') {
-    process.stdout.write(`[oteam] 已就绪（后台）：${url}\n[oteam] 停止：oteam stop\n`);
+    process.stdout.write(
+      `[oteam] ${t('start.readyDaemon', { url })}\n[oteam] ${t('start.daemonStopHint')}\n`,
+    );
     return;
   }
 
-  process.stdout.write(`[oteam] 已就绪：${url}\n[oteam] 按 Ctrl+C 停止。\n`);
+  process.stdout.write(`[oteam] ${t('start.ready', { url })}\n[oteam] ${t('start.ctrlC')}\n`);
   if (open) {
     const opened = await openBrowser(url);
     if (!opened) {
-      process.stdout.write('[oteam] 未能自动打开浏览器，请手动访问上面的地址。\n');
+      process.stdout.write(`[oteam] ${t('start.browserOpenFailed')}\n`);
     }
   }
 }

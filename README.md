@@ -29,6 +29,7 @@ The first run installs dependencies, generates the Prisma client and initializes
 | `oteam --version` | Show the CLI version |
 
 - `--port <port>` — web port (default 5080; the API stays on 5081); `--no-open` — don't open the browser
+- `--lang <zh|en>` — CLI language; also `OTEAM_LANG` (environment variable or `~/.oteam/oteam.env`). Auto-detected from the shell locale (`LANG`/`LC_*`), falling back to English
 - All data lives in `~/.oteam` (override with `OTEAM_HOME`)
 
 ## Build from Source

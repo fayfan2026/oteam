@@ -29,6 +29,7 @@ npx -y @oteam-ai/oteam
 | `oteam --version` | 显示 CLI 版本 |
 
 - `--port <端口>` —— Web 端口（默认 5080；API 固定 5081）；`--no-open` —— 不自动打开浏览器
+- `--lang <zh|en>` —— CLI 语言；也可用 `OTEAM_LANG`（环境变量或 `~/.oteam/oteam.env`）。默认按 shell locale（`LANG`/`LC_*`）自动检测，无法识别时回退英文
 - 所有数据保存在 `~/.oteam`（可用 `OTEAM_HOME` 重定向）
 
 ## 源码安装

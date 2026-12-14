@@ -1,6 +1,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
+import { t } from './i18n/index.mjs';
 
 const MARK_BEGIN = '# >>> oteam path >>>';
 const MARK_END = '# <<< oteam path <<<';
@@ -130,14 +131,17 @@ export function ensureUserCommand({ pkgRoot, version, home }) {
 export function announceCommandSetup(setup) {
   if (!setup || setup.skipped) return;
   if (!setup.wrapperChanged && !setup.rcChanged) return;
-  process.stdout.write(`[oteam] 已创建命令：${setup.wrapper}\n`);
+  process.stdout.write(`[oteam] ${t('setup.created', { wrapper: setup.wrapper })}\n`);
   if (setup.rcFile && setup.rcChanged) {
     process.stdout.write(
-      `[oteam] 已将 ${setup.binDir} 加入 PATH（${setup.rcFile}）：新终端或执行 source ${setup.rcFile} 后可直接运行 oteam。\n`,
+      `[oteam] ${t('setup.pathAdded', {
+        binDir: setup.binDir,
+        rcFile: setup.rcFile,
+      })}\n`,
     );
   } else if (process.platform === 'win32') {
     process.stdout.write(
-      `[oteam] 请将 ${setup.binDir} 加入用户 PATH 后即可直接运行 oteam。\n`,
+      `[oteam] ${t('setup.windowsPath', { binDir: setup.binDir })}\n`,
     );
   }
 }
