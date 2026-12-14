@@ -1,7 +1,6 @@
 import { DEFAULT_WEB_PORT, pkgVersion } from './constants.mjs';
 import { startCommand } from './start.mjs';
 import { doctorCommand } from './doctor.mjs';
-import { initCommand } from './init.mjs';
 import { daemonCommand } from './daemon.mjs';
 import { stopCommand } from './stop.mjs';
 import { statusCommand } from './status.mjs';
@@ -14,7 +13,6 @@ const HELP = `oteam - 多智能体 AI 工作台 / multi-agent AI workspace
   oteam daemon [--port <端口/port>]
   oteam stop
   oteam status
-  oteam init
   oteam update
   oteam doctor
   oteam --version
@@ -24,7 +22,6 @@ const HELP = `oteam - 多智能体 AI 工作台 / multi-agent AI workspace
   daemon    后台常驻运行，关闭终端仍继续 / run in the background, detached from the terminal
   stop      停止前台或后台实例 / stop the foreground or background instance
   status    查看运行状态、URL、PID、数据目录与沙箱配置 / show status, URLs, PIDs, data dir, sandbox config
-  init      初始化数据目录、配置与数据库后退出 / initialize data, config and database, then exit
   update    升级到 npm 最新版并刷新 oteam 命令 / upgrade to the latest npm version and refresh the command
   doctor    检查运行环境 / check the runtime environment
 
@@ -106,9 +103,6 @@ export async function main(argv) {
   switch (opts.command) {
     case 'start':
       await startCommand(opts);
-      return;
-    case 'init':
-      await initCommand();
       return;
     case 'daemon':
       await daemonCommand({ port: opts.port });
