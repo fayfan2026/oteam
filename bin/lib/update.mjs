@@ -8,6 +8,7 @@ import { announceCommandSetup, ensureUserCommand } from './command-setup.mjs';
 import { findOnPath } from './sandbox.mjs';
 import { readState } from './state.mjs';
 import { t } from './i18n/index.mjs';
+import { compareVersions, parseLatestVersion } from './version.mjs';
 
 const isWindows = process.platform === 'win32';
 
@@ -21,18 +22,6 @@ function spawnText(command, args) {
     timeout: 30000,
     shell: isWindows,
   });
-}
-
-function compareVersions(a, b) {
-  const core = (value) => value.split('-')[0].split('.').map((part) => Number(part) || 0);
-  const left = core(a);
-  const right = core(b);
-  for (let i = 0; i < 3; i += 1) {
-    const diff = (left[i] ?? 0) - (right[i] ?? 0);
-    if (diff !== 0) return diff > 0 ? 1 : -1;
-  }
-  if (a === b) return 0;
-  return a.includes('-') ? -1 : 1;
 }
 
 function npmCacheDir(npm) {
@@ -62,6 +51,12 @@ function findNpxInstall(cacheRoot, version) {
 }
 
 export async function updateCommand() {
+  const current = pkgVersion();
+  const home = resolveHome();
+  announceCommandSetup(
+    ensureUserCommand({ pkgRoot: PKG_ROOT, version: current, home }),
+  );
+
   const npm = isWindows ? 'npm.cmd' : findBinary('npm');
   if (!npm) throw new Error(t('update.npmMissing'));
   const npx = isWindows ? 'npx.cmd' : findBinary('npx');
@@ -75,20 +70,12 @@ export async function updateCommand() {
         : t('update.queryFailed'),
     );
   }
-  let latest;
-  try {
-    latest = JSON.parse(latestResult.stdout.trim());
-  } catch {
-    latest = latestResult.stdout.trim().replace(/^"|"$/g, '');
+  const latest = parseLatestVersion(latestResult.stdout);
+  if (!latest) {
+    throw new Error(t('update.invalidVersion'));
   }
 
-  const current = pkgVersion();
-  const home = resolveHome();
-
   if (latest === current) {
-    announceCommandSetup(
-      ensureUserCommand({ pkgRoot: PKG_ROOT, version: current, home }),
-    );
     process.stdout.write(`[oteam] ${t('update.upToDate', { version: current })}\n`);
     return;
   }

@@ -137,6 +137,7 @@ export default {
   'update.npmMissing': '未找到 npm，无法检查更新。',
   'update.queryFailed': '无法查询最新版本（请检查网络）。',
   'update.queryFailedDetail': '无法查询最新版本：{detail}',
+  'update.invalidVersion': '无法解析 npm 返回的最新版本。',
   'update.npxMissing': '未找到 npx，无法下载新版本。',
   'update.upToDate': '已是最新版本 {version}。',
   'update.currentNewer':

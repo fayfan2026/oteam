@@ -13,6 +13,7 @@ import { prismaClientReady, resolvePrismaCli } from './prisma.mjs';
 import { isPortFree } from './net.mjs';
 import { findOnPath } from './sandbox.mjs';
 import { t } from './i18n/index.mjs';
+import { parseLatestVersion } from './version.mjs';
 
 const MARKERS = { ok: '[ OK ]', warn: '[WARN]', fail: '[FAIL]' };
 
@@ -182,13 +183,13 @@ export async function doctorCommand() {
 
   const npmBin = findOnPath('npm');
   if (npmBin) {
-    const res = spawnSync(npmBin, ['view', '@oteam-ai/oteam', 'version'], {
+    const res = spawnSync(npmBin, ['view', '@oteam-ai/oteam', 'version', '--json'], {
       encoding: 'utf8',
       timeout: 5000,
       shell: process.platform === 'win32',
     });
-    if (res.status === 0) {
-      const latest = res.stdout.trim();
+    const latest = res.status === 0 ? parseLatestVersion(res.stdout) : null;
+    if (latest) {
       const current = pkgVersion();
       line(
         latest === current ? 'ok' : 'warn',

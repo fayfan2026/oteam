@@ -143,6 +143,7 @@ export default {
   'update.npmMissing': 'npm was not found; cannot check for updates.',
   'update.queryFailed': 'Could not query the latest version (check your network).',
   'update.queryFailedDetail': 'Could not query the latest version: {detail}',
+  'update.invalidVersion': 'Could not parse the latest version from npm output.',
   'update.npxMissing': 'npx was not found; cannot download the new version.',
   'update.upToDate': 'Already on the latest version {version}.',
   'update.currentNewer':
