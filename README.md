@@ -14,12 +14,21 @@ Requires Node.js >= 20.
 npx -y @oteam-ai/oteam
 ```
 
-The first run installs dependencies, generates the Prisma client and initializes the database, then opens `http://localhost:5080`.
+The first run installs dependencies, generates the Prisma client and initializes the database, then opens `http://localhost:5080`. It also creates the `oteam` command in `~/.oteam/bin` and adds it to your shell PATH (zsh/bash) — open a new terminal or `source ~/.zshrc` to use it.
+
+**CLI commands:**
+
+| Command | Description |
+| --- | --- |
+| `oteam start` | Start in the foreground (the default when no command is given) |
+| `oteam daemon` | Run in the background and keep running after the terminal closes; logs in `~/.oteam/logs/oteam.log` |
+| `oteam stop` | Stop the foreground or background instance |
+| `oteam status` | Show status, URLs, PIDs, data directory and sandbox config |
+| `oteam update` | Upgrade to the latest npm version and refresh the `oteam` command |
+| `oteam doctor` | Check Node, database, sandbox and ports |
+| `oteam --version` | Show the CLI version |
 
 - `--port <port>` — web port (default 5080; the API stays on 5081); `--no-open` — don't open the browser
-- `oteam doctor` — check Node, database, sandbox and ports
-- `oteam daemon` / `oteam stop` / `oteam status` — run in the background, stop, inspect
-- Upgrade: `npx -y @oteam-ai/oteam@latest`
 - All data lives in `~/.oteam` (override with `OTEAM_HOME`)
 
 ## Build from Source

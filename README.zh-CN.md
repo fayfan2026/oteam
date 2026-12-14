@@ -14,12 +14,21 @@ oteam 是一个可自托管的 AI 工作台，让整个团队与 AI Agent（pi�
 npx -y @oteam-ai/oteam
 ```
 
-首次运行会自动安装依赖、生成 Prisma client 并初始化数据库，完成后打开 `http://localhost:5080`。
+首次运行会自动安装依赖、生成 Prisma client 并初始化数据库，完成后打开 `http://localhost:5080`。同时会在 `~/.oteam/bin` 创建 `oteam` 命令并加入 shell PATH（zsh/bash）——新开终端或 `source ~/.zshrc` 后即可直接使用。
+
+**常用命令：**
+
+| 命令 | 说明 |
+| --- | --- |
+| `oteam start` | 前台启动（不带命令时的默认行为） |
+| `oteam daemon` | 后台常驻运行，关闭终端仍继续；日志在 `~/.oteam/logs/oteam.log` |
+| `oteam stop` | 停止前台或后台实例 |
+| `oteam status` | 查看运行状态、URL、PID、数据目录与沙箱配置 |
+| `oteam update` | 升级到 npm 最新版并刷新 `oteam` 命令 |
+| `oteam doctor` | 检查 Node、数据库、沙箱与端口 |
+| `oteam --version` | 显示 CLI 版本 |
 
 - `--port <端口>` —— Web 端口（默认 5080；API 固定 5081）；`--no-open` —— 不自动打开浏览器
-- `oteam doctor` —— 检查 Node、数据库、沙箱与端口
-- `oteam daemon` / `oteam stop` / `oteam status` —— 后台运行、停止、查看状态
-- 升级：`npx -y @oteam-ai/oteam@latest`
 - 所有数据保存在 `~/.oteam`（可用 `OTEAM_HOME` 重定向）
 
 ## 源码安装
