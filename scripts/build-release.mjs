@@ -249,8 +249,8 @@ function assemble({ outDir, version, pnpm }) {
 
   cpSync(join(ROOT, 'LICENSE'), join(pkgDir, 'LICENSE'));
   cpSync(join(ROOT, 'README.md'), join(pkgDir, 'README.md'));
-  if (existsSync(join(ROOT, 'README.en.md'))) {
-    cpSync(join(ROOT, 'README.en.md'), join(pkgDir, 'README.en.md'));
+  if (existsSync(join(ROOT, 'README.zh-CN.md'))) {
+    cpSync(join(ROOT, 'README.zh-CN.md'), join(pkgDir, 'README.zh-CN.md'));
   }
 
   const sharedPkgSource = readJson(join(SHARED_DIR, 'package.json'));
